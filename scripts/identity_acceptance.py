@@ -20,6 +20,7 @@ from sync_acceptance import check_sync
 from screen_acceptance import check_screen
 from browser_acceptance import check_browser
 from company_identity_acceptance import check_company_identity
+from passkey_acceptance import check_passkeys
 
 MAILPIT = "axllent/mailpit:v1.31.4@sha256:b68349e3a014b90c5610bfb26b2ae36f3892d7b8cf25ee140c6c71c98d2fcf48"
 
@@ -362,6 +363,7 @@ def check_identity(binary, directory, env, sql, command, validate_events, fixtur
         if fixture_passkeys:
             recent = second_session()
             sensitive.append(recent)
+            sensitive += check_passkeys(request, http, origin, owner, recent, restart_enrollment, directory, sql)
             # Only owned synthetic fixture proofs are aged. The real Rust service
             # must deny the sensitive action while retaining ordinary identity.
             sql("UPDATE nds_sessions SET authenticated_at_ms=authenticated_at_ms-360000")
