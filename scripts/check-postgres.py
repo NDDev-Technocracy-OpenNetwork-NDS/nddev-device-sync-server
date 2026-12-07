@@ -59,7 +59,7 @@ if options.fixture_receipt is not None:
         arguments.error("fixture receipt must be a new absolute path outside the repository")
 
 ROOT = Path(__file__).resolve().parent.parent
-IMAGE = "postgres:18.6-bookworm@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c"
+IMAGE = "postgres:19.0-bookworm@sha256:f8b826440669ad283328d2ac8326682539eddd91867904ad5abf4ec19269d241"
 BINARY = options.fixture_server or Path(json.loads(subprocess.check_output(
     ["cargo", "metadata", "--locked", "--no-deps", "--format-version", "1"],
     cwd=ROOT, text=True, timeout=30))["target_directory"]) / "debug/nddev-device-sync-server"
@@ -305,7 +305,8 @@ try:
         validate_events(logs)
         for event_name in ["database.migration.started", "database.migration.completed", "process.failed", "admission.saturated", "admission.recovered"]:
             assert any(event["event.name"] == event_name for event in events)
-        print("PostgreSQL acceptance passed: migrations replay safely; restricted runtime performs no DDL; real database contention proves bounded request admission and recovery; process/migration envelopes and secrets are verified.")
+        server_version = sql("SHOW server_version").stdout.strip()
+        print(f"PostgreSQL {server_version} acceptance passed: migrations replay safely; restricted runtime performs no DDL; real database contention proves bounded request admission and recovery; process/migration envelopes and secrets are verified.")
         check_identity(BINARY, directory, env, sql, command, validate_events, options.fixture_receipt, options.fixture_seconds, options.fixture_passkeys, options.fixture_tls, options.fixture_sync3, fixture_database=name)
 finally:
     if lock_holder is not None:

@@ -1,6 +1,8 @@
-# RUSTSEC-2026-0459 is in libsqlite3-sys 0.37, which Cargo.lock lists only as an optional
-# dependency of sqlx-sqlite; this workspace enables sqlx's PostgreSQL driver alone, and
-# `cargo tree -i libsqlite3-sys --all-features` prints nothing, so it is never compiled.
-# Remove the entry when sqlx-sqlite accepts libsqlite3-sys 0.39 or later.
+# RUSTSEC-2026-0543 flags chrono 0.4 as unmaintained. Cargo.lock lists chrono
+# only as an optional dependency of serde_with 3.25 (pulled by webauthn-rs 0.6);
+# this workspace does not enable serde_with's chrono feature, and
+# `cargo tree -i chrono --all-features --target all` prints nothing, so chrono
+# is never compiled. Remove this entry when serde_with drops its optional
+# chrono dependency or webauthn-rs no longer depends on serde_with.
 [advisories]
-ignore = ["RUSTSEC-2026-0459"]
+ignore = ["RUSTSEC-2026-0543"]

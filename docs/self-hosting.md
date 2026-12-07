@@ -51,7 +51,7 @@ provisioned until the observability service exists.
 
 ## Compose template
 
-`compose.yaml` creates isolated application/database networks, a PostgreSQL 18
+`compose.yaml` creates isolated application/database networks, a PostgreSQL 19
 named volume, a one-shot migration service and the non-root HTTPS server. Only
 HTTPS is published. Application and PostgreSQL run with read-only root filesystems,
 no Linux capabilities, bounded CPU/memory/processes, bounded local logs and health
@@ -71,6 +71,46 @@ host ownership/mode must permit UID 999 to read PostgreSQL password files and UI
 Role initialization occurs only on an empty database volume. Changed secret
 files do not automatically rotate database roles. Never delete a volume to
 repair credentials or re-run initialization.
+
+### Upgrading PostgreSQL 18 to 19
+
+The PostgreSQL 19 container mounts the named volume at `/var/lib/postgresql`
+and stores its cluster in `/var/lib/postgresql/19/docker`, beside an existing
+PostgreSQL 18 cluster in `/var/lib/postgresql/18/docker`. Starting PostgreSQL 19
+directly against an un-upgraded PostgreSQL 18 volume initializes an empty
+`/var/lib/postgresql/19/docker` database while leaving the PostgreSQL 18 data
+untouched in `/var/lib/postgresql/18/docker`.
+
+Use one of these explicit upgrade paths before starting PostgreSQL 19:
+
+- **In-place upgrade (`pg_upgrade --link`):**
+  1. Stop the application and migrator (`docker compose stop nddev-sync-server migrate`)
+     and take a verified backup of the PostgreSQL 18 volume.
+  2. Stop PostgreSQL 18 (`docker compose stop postgres`).
+  3. Mount `postgres_data` at `/var/lib/postgresql` in a maintenance container
+     providing both PostgreSQL 18 and 19 binaries, initialize
+     `/var/lib/postgresql/19/docker` as `postgres` with
+     `--auth-host=scram-sha-256 --auth-local=trust`, run `pg_upgrade --check`,
+     then run
+     `pg_upgrade --link -d /var/lib/postgresql/18/docker -D /var/lib/postgresql/19/docker -b <pg18-bin> -B <pg19-bin>`.
+  4. Update `compose.yaml` to PostgreSQL 19.0, start `postgres`, run
+     `VACUUM ANALYZE`, run `docker compose run --rm migrate`, start
+     `nddev-sync-server`, and verify `/v1/ready`. Remove
+     `/var/lib/postgresql/18/docker` only after verification succeeds.
+- **Logical dump and restore (`pg_dumpall` / `pg_dump`):**
+  1. Stop the application and migrator (`docker compose stop nddev-sync-server migrate`)
+     while PostgreSQL 18 is still running.
+  2. Export a full cluster archive (`pg_dumpall -U postgres`) and a database
+     dump (`docker compose exec postgres pg_dump -U postgres -d nds > /operator-owned/backups/nds-pg18.sql`)
+     to operator-owned files outside Git with mode `0600`.
+  3. Stop PostgreSQL 18 (`docker compose down`), update `compose.yaml` to
+     PostgreSQL 19.0, and start `postgres` on a fresh empty volume so
+     `deploy/postgres-init.sh` provisions `nds_migrator`, `nds_runtime`, and
+     the empty `nds` database (or archive the old volume first so PostgreSQL 19
+     initializes `/var/lib/postgresql/19/docker` cleanly).
+  4. Restore the database dump into `nds` (`psql -U postgres -d nds -v ON_ERROR_STOP=1 < /operator-owned/backups/nds-pg18.sql`),
+     verify roles and row counts, run `docker compose run --rm migrate`, start
+     `nddev-sync-server`, and verify `/v1/ready`.
 
 Set non-secret deployment inputs outside Git:
 
@@ -95,7 +135,7 @@ Release deployments must instead consume the reviewed built image by digest.
 
 The server exposes `/v1/health`, `/v1/ready`, `/source` and the implemented v2
 identity/device routes, with request IDs and `Cache-Control: no-store`. Identity is
-unavailable until configured privately. `/v1/ready` requires schema version 15;
+unavailable until configured privately. `/v1/ready` requires schema version 17;
 use the explicit migrator before starting the updated runtime. The observability
 pipeline remains a separate slice.
 
@@ -442,7 +482,7 @@ legacy outcomes and expired basis/cursor/checkpoint are explicit refusals, never
 replacement operations or success receipts. Commit telemetry is emitted only
 after the database confirms the transaction.
 
-Readiness requires schema 15. The old SQL table names no longer exist; stop old
+Readiness requires schema 17. The old SQL table names no longer exist; stop old
 server writers before deploying this schema. Build/unit and ordinary isolated
 PostgreSQL tests do not establish old-binary exclusion, lost-commit-acknowledgement
 handling or physical storage-failure qualification. Qualify those deployment
@@ -453,7 +493,7 @@ live migration or retention change.
 
 Schema 10 adds current endpoint binding rows and finite screen intent/receipt
 rows. Apply the append-only migration with the existing migrator credential;
-Current readiness requires schema15. The runtime role has only the needed
+Current readiness requires schema 17. The runtime role has only the needed
 SELECT/INSERT, binding transition and view state/grant UPDATE, and expired-view
 DELETE privileges. It cannot change owner/session references, original request,
 profile/admission/expiry, delete binding CAS history or perform DDL/TRUNCATE.
