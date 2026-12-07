@@ -44,11 +44,12 @@ webauthn-rs; rustls still owns HTTPS. The runtime never receives a private devic
 or authenticator key.
 
 Container bases use official-image manifest-list digests verified through the
-Docker registry on 2026-10-09. Review updates to Rust 1.99, Debian bookworm-slim
-and PostgreSQL 18.x together with OS/security package updates. The final app image
-also contains Debian ca-certificates (trust roots), curl (bounded verified
-HTTPS readiness probe) and libssl3 (WebAuthn verification). Publish and consume that built image by digest; a source
-build with current apt packages is not a bit-for-bit reproducible release.
+Docker registry. Review updates to the pinned Rust builder, Debian trixie-slim
+and PostgreSQL 19.0 (`19.0-bookworm`) together with OS/security package updates.
+The final app image also contains Debian ca-certificates (trust roots), curl
+(bounded verified HTTPS readiness probe) and libssl3t64 (WebAuthn verification).
+Publish and consume that built image by digest; a source build with current apt
+packages is not a bit-for-bit reproducible release.
 
 `deny.toml` records the reviewed compatible licenses actually present in the
 locked graph and restricts Git dependencies to the pinned core, protocol and observability

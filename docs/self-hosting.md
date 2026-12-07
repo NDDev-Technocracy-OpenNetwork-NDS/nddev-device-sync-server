@@ -51,7 +51,7 @@ provisioned until the observability service exists.
 
 ## Compose template
 
-`compose.yaml` creates isolated application/database networks, a PostgreSQL 18
+`compose.yaml` creates isolated application/database networks, a PostgreSQL 19
 named volume, a one-shot migration service and the non-root HTTPS server. Only
 HTTPS is published. Application and PostgreSQL run with read-only root filesystems,
 no Linux capabilities, bounded CPU/memory/processes, bounded local logs and health
@@ -70,7 +70,11 @@ host ownership/mode must permit UID 999 to read PostgreSQL password files and UI
 10001 to read each app URL file. Verify permissions without printing contents.
 Role initialization occurs only on an empty database volume. Changed secret
 files do not automatically rotate database roles. Never delete a volume to
-repair credentials or re-run initialization.
+repair credentials or re-run initialization. The PostgreSQL container mounts
+the named volume at `/var/lib/postgresql`, keeping version-specific data
+directories (such as `/var/lib/postgresql/19/docker`); upgrading an existing
+PostgreSQL 18 volume requires `pg_upgrade` or a logical dump and restore
+before starting PostgreSQL 19 against it.
 
 Set non-secret deployment inputs outside Git:
 
